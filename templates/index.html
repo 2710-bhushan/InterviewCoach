@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Interview Feedback & MLOps Console</title>
+    <!-- Fonts and Icons -->
+    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+        <div class="logo-container">
+            <i class="bx bx-microphone logo-icon"></i>
+            <span class="logo-text">CampusAI</span>
+        </div>
+        
+        <ul class="nav-links">
+            <li class="active" id="nav-predict">
+                <a href="#" onclick="switchTab('predict-panel', 'nav-predict')">
+                    <i class="bx bx-message-square-detail"></i>
+                    <span>Interview Coach</span>
+                </a>
+            </li>
+            <li id="nav-mlops">
+                <a href="#" onclick="switchTab('mlops-panel', 'nav-mlops')">
+                    <i class="bx bx-cog"></i>
+                    <span>MLOps Admin Console</span>
+                </a>
+            </li>
+        </ul>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-title">
+                <h1 id="page-title-text">AI Interview Feedback System</h1>
+                <p id="page-subtitle-text">Paste transcripts of practice interview answers to analyze professional vocabulary, count filler words, and evaluate confidence levels.</p>
+            </div>
+        </header>
+
+        <!-- TAB 1: PREDICTION PANEL -->
+        <div class="dashboard-grid" id="predict-panel">
+            <!-- Left Panel: Input Transcript Form -->
+            <div class="panel-card">
+                <div class="card-title">
+                    <span>Interview Question & Transcript</span>
+                </div>
+                <form id="feedback-form">
+                    <div class="form-group">
+                        <label for="question_id">Select Interview Question</label>
+                        <select id="question_id" name="question_id" class="form-control" required>
+                            <option value="" disabled selected>-- Choose Question --</option>
+                            {% for key, val in questions.items() %}
+                            <option value="{{ key }}">{{ val.question }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="transcript">Answer Transcript / Paste Speech</label>
+                        <textarea id="transcript" name="transcript" class="form-control" placeholder="Paste your recorded transcript here. Talk naturally as you would in an interview..." required></textarea>
+                    </div>
+
+                    <button type="submit" class="btn" style="width: 100%; justify-content: center; margin-top: 1rem;" id="submit-btn">
+                        <i class="bx bx-trending-up"></i> Analyze Interview Answer
+                    </button>
+                </form>
+
+                <!-- Quick Load Sample Answers -->
+                <div style="border-top: 1px solid var(--border-color); padding-top: 1rem;">
+                    <span style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 600; display: block; margin-bottom: 0.5rem;">Load Sample Answer:</span>
+                    <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                        <button type="button" class="btn btn-secondary" style="font-size: 0.75rem; justify-content: flex-start;" onclick="loadSample('strong')">
+                            <i class="bx bx-badge-check" style="color: var(--success);"></i> Load Strong Professional Answer
+                        </button>
+                        <button type="button" class="btn btn-secondary" style="font-size: 0.75rem; justify-content: flex-start;" onclick="loadSample('weak')">
+                            <i class="bx bx-error" style="color: var(--warning);"></i> Load Weak, Filler-Heavy Answer
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel: Feedback Reports -->
+            <div class="panel-card" id="results-panel">
+                <div class="card-title">
+                    <span>Performance Analytics</span>
+                </div>
+
+                <!-- Placeholder -->
+                <div id="result-placeholder" style="text-align: center; padding: 4rem 1rem; color: var(--text-secondary);">
+                    <i class="bx bx-conversation" style="font-size: 3.5rem; color: var(--text-muted); margin-bottom: 1rem; display: block;"></i>
+                    <p>Enter your practice transcript on the left panel to trigger NLP vocabulary, tone, and pacing feedback.</p>
+                </div>
+
+                <!-- Loader Spinner -->
+                <div id="result-loader" style="display: none; text-align: center; padding: 4rem 1rem;">
+                    <div class="loader-spinner" style="margin-bottom: 1rem;"></div>
+                    <p style="color: var(--text-secondary);">Analyzing lexical structures and fillers...</p>
+                </div>
+
+                <!-- Report Output -->
+                <div id="result-report" style="display: none; flex-direction: column; gap: 1.25rem;">
+                    <!-- Overall Radial Score -->
+                    <div class="score-circle-wrapper">
+                        <div class="score-circle" id="report-gauge">
+                            <span class="score-value" id="report-score-val">0%</span>
+                        </div>
+                    </div>
+                    <div style="text-align: center; margin-top: -0.5rem; margin-bottom: 0.5rem;">
+                        <span style="font-size: 0.8rem; color: var(--text-secondary); text-transform: uppercase; font-weight: bold;">Overall Performance Score</span>
+                    </div>
+
+                    <!-- Progress bars for vocabulary relevance & confidence -->
+                    <div>
+                        <div class="metric-bar-group">
+                            <div class="metric-bar-label">
+                                <span>Vocabulary Relevance Index</span>
+                                <span id="val-relevance">0%</span>
+                            </div>
+                            <div class="progress-track">
+                                <div class="progress-fill" id="fill-relevance" style="width: 0%;"></div>
+                            </div>
+                        </div>
+
+                        <div class="metric-bar-group">
+                            <div class="metric-bar-label">
+                                <span>Tone Confidence (Lexical Positivity)</span>
+                                <span id="val-sentiment">0%</span>
+                            </div>
+                            <div class="progress-track">
+                                <div class="progress-fill success" id="fill-sentiment" style="width: 0%;"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Filler Word counts grid -->
+                    <div style="border-top: 1px solid var(--border-color); padding-top: 1rem;">
+                        <span style="font-size: 0.8rem; color: var(--text-secondary); font-weight: bold; display: block; margin-bottom: 0.75rem;">Filler Word Occurrences:</span>
+                        <div class="filler-grid" id="report-fillers-box"></div>
+                    </div>
+
+                    <!-- Matched Keywords list -->
+                    <div style="border-top: 1px solid var(--border-color); padding-top: 1rem;">
+                        <span style="font-size: 0.8rem; color: var(--text-secondary); font-weight: bold; display: block; margin-bottom: 0.75rem;">Matched Question Keywords:</span>
+                        <div class="keyword-box" id="report-keywords-box"></div>
+                    </div>
+
+                    <!-- Coach Recommendations list -->
+                    <div style="border-top: 1px solid var(--border-color); padding-top: 1rem; text-align: left;">
+                        <span style="font-size: 0.8rem; color: var(--text-secondary); font-weight: bold; display: block; margin-bottom: 0.5rem;">Coach Recommendations:</span>
+                        <ul class="rec-list" id="report-recs"></ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: MLOPS PANEL -->
+        <div class="dashboard-grid" id="mlops-panel" style="display: none;">
+            <!-- Left Column: Calibrate Question Keywords -->
+            <div class="panel-card">
+                <div class="card-title">
+                    <span>Calibrate Evaluation Vocabularies</span>
+                </div>
+                <form id="calibrate-form">
+                    <div class="form-group">
+                        <label for="mlops-question">Select Question to Calibrate</label>
+                        <select id="mlops-question" name="question_id" class="form-control" required>
+                            <option value="" disabled selected>-- Choose Question --</option>
+                            {% for key, val in questions.items() %}
+                            <option value="{{ key }}">{{ val.question }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="mlops-keywords">Target Keywords (comma separated)</label>
+                        <textarea id="mlops-keywords" name="keywords" class="form-control" style="min-height: 120px;" placeholder="e.g. solve, design, logic, dynamic, optimized" required></textarea>
+                    </div>
+
+                    <button type="submit" class="btn" style="width: 100%; justify-content: center; margin-top: 1rem;" id="calibrate-btn">
+                        <i class="bx bx-save"></i> Save Question Keywords
+                    </button>
+                </form>
+            </div>
+
+            <!-- Right Column: Batch File Uploader -->
+            <div class="panel-card">
+                <div class="card-title">
+                    <span>Batch Transcript Evaluator</span>
+                </div>
+                <form method="POST" action="/mlops/batch-upload" enctype="multipart/form-data">
+                    <div class="form-group">
+                        <label for="batch_file">Upload CSV Transcript Dataset</label>
+                        <input type="file" id="batch_file" name="file" accept=".csv" class="form-control" required>
+                        <small style="color: var(--text-muted); margin-top: 4px;">
+                            Upload a CSV with columns: <code>Question ID</code> and <code>Transcript Text</code>.
+                        </small>
+                    </div>
+                    <button type="submit" class="btn btn-secondary" style="width: 100%; justify-content: center; margin-top: 1.5rem; background: rgba(99, 102, 241, 0.1); border-color: var(--primary-glow); color: white;">
+                        <i class="bx bx-download"></i> Evaluate & Download CSV Report
+                    </button>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        function switchTab(panelId, navId) {
+            document.getElementById('predict-panel').style.display = 'none';
+            document.getElementById('mlops-panel').style.display = 'none';
+            
+            document.getElementById(panelId).style.display = 'grid';
+            
+            document.querySelectorAll('.sidebar li').forEach(li => {
+                li.classList.remove('active');
+            });
+            document.getElementById(navId).classList.add('active');
+            
+            const pageTitle = document.getElementById('page-title-text');
+            const pageSubtitle = document.getElementById('page-subtitle-text');
+            
+            if (panelId === 'mlops-panel') {
+                pageTitle.innerText = "MLOps Evaluation Calibrator";
+                pageSubtitle.innerText = "Edit key baseline answer terminologies and batch evaluate transcripts in spreadsheets.";
+            } else {
+                pageTitle.innerText = "AI Interview Feedback System";
+                pageSubtitle.innerText = "Paste transcripts of practice interview answers to analyze professional vocabulary, count filler words, and evaluate confidence levels.";
+            }
+        }
+
+        const form = document.getElementById('feedback-form');
+        const submitBtn = document.getElementById('submit-btn');
+        const placeholder = document.getElementById('result-placeholder');
+        const loader = document.getElementById('result-loader');
+        const report = document.getElementById('result-report');
+
+        const samples = {
+            strong: {
+                question: 'conflict',
+                text: "During my academic projects, I faced a major technical challenge when our database queries began lagging under heavy load. I spearheaded the troubleshooting efforts and collaborated with our system team. We optimized indexing and redesigned our queries. As a result, we resolved the database latency issues, and I learned valuable systems design skills."
+            },
+            weak: {
+                question: 'conflict',
+                text: "Like, we had this project which was, like, basically totally stuck. I was, like, super nervous because, you know, actually, we had a major problem. Um, basically, I tried to write some code, but, like, it was failed, and, uh, I guess, you know, it was just very difficult. Actually, literally no one was helping, like, at all."
+            }
+        };
+
+        function loadSample(type) {
+            document.getElementById('question_id').value = samples[type].question;
+            document.getElementById('transcript').value = samples[type].text;
+        }
+
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            placeholder.style.display = 'none';
+            report.style.display = 'none';
+            loader.style.display = 'block';
+            submitBtn.disabled = true;
+
+            const formData = new FormData(form);
+
+            fetch('/analyze', {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.json())
+            .then(data => {
+                loader.style.display = 'none';
+                submitBtn.disabled = false;
+
+                if (data.error) {
+                    alert(data.error);
+                    placeholder.style.display = 'block';
+                    return;
+                }
+
+                const score = data.overall_score;
+                document.getElementById('report-score-val').innerText = `${score}%`;
+                
+                const angle = score * 3.6;
+                document.getElementById('report-gauge').style.background = `conic-gradient(var(--primary) ${angle}deg, rgba(255, 255, 255, 0.05) 0deg)`;
+
+                document.getElementById('val-relevance').innerText = `${data.relevance_score}%`;
+                document.getElementById('fill-relevance').style.width = `${data.relevance_score}%`;
+
+                document.getElementById('val-sentiment').innerText = `${data.sentiment_score}%`;
+                document.getElementById('fill-sentiment').style.width = `${data.sentiment_score}%`;
+
+                const fillersBox = document.getElementById('report-fillers-box');
+                fillersBox.innerHTML = '';
+                
+                const trackingFillers = ['um', 'like', 'uh', 'you know', 'basically', 'actually'];
+                trackingFillers.forEach(filler => {
+                    const count = data.filler_counts[filler] || 0;
+                    const isHigh = count >= 2;
+                    fillersBox.innerHTML += `
+                        <div class="filler-badge ${isHigh ? 'high-fill' : ''}">
+                            <span class="filler-count">${count}</span>
+                            <span class="filler-name">${filler}</span>
+                        </div>
+                    `;
+                });
+
+                const keywordsBox = document.getElementById('report-keywords-box');
+                keywordsBox.innerHTML = '';
+                if (data.matched_keywords.length > 0) {
+                    data.matched_keywords.forEach(kw => {
+                        keywordsBox.innerHTML += `<span class="keyword-tag">${kw}</span>`;
+                    });
+                } else {
+                    keywordsBox.innerHTML = '<span style="font-size: 0.8rem; color: var(--text-muted); font-style: italic;">No core question keywords matched.</span>';
+                }
+
+                const recsBox = document.getElementById('report-recs');
+                recsBox.innerHTML = '';
+                data.recommendations.forEach(rec => {
+                    recsBox.innerHTML += `
+                        <li class="rec-item">
+                            <i class="bx bx-bulb"></i>
+                            <span>${rec}</span>
+                        </li>
+                    `;
+                });
+
+                report.style.display = 'flex';
+            })
+            .catch(err => {
+                console.error(err);
+                loader.style.display = 'none';
+                submitBtn.disabled = false;
+                placeholder.style.display = 'block';
+                alert("An error occurred during interview coaching calculations.");
+            });
+        });
+
+        // Calibration MLOps AJAX submission
+        const calibrateForm = document.getElementById('calibrate-form');
+        const calibrateBtn = document.getElementById('calibrate-btn');
+
+        calibrateForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            calibrateBtn.disabled = true;
+
+            const formData = new FormData(calibrateForm);
+
+            fetch('/mlops/calibrate', {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.json())
+            .then(data => {
+                calibrateBtn.disabled = false;
+                if (data.error) {
+                    alert(data.error);
+                    return;
+                }
+                alert("Vocabulary keywords calibrated successfully for the target question!");
+                calibrateForm.reset();
+            })
+            .catch(err => {
+                console.error(err);
+                calibrateBtn.disabled = false;
+                alert("An error occurred during calibration.");
+            });
+        });
+    </script>
+</body>
+</html>
